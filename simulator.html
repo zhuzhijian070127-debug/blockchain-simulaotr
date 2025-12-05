@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>BTC / ETH 模拟交易平台 · 朱志健</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- K线图库：TradingView Lightweight Charts（需要联网） -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: #f5f5f7;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+
+    .wrapper {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 0.1rem;
+    }
+
+    .sub {
+      font-size: 0.9rem;
+      color: #6b7280;
+      margin-bottom: 1.2rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+      gap: 1.2rem;
+    }
+
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #chart {
+      height: 420px;
+      border-radius: 0.8rem;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 0.8rem;
+      border: 1px solid #e5e7eb;
+      padding: 0.9rem 1rem;
+      font-size: 0.9rem;
+    }
+
+    .panel-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.25rem;
+    }
+
+    .summary-label {
+      color: #6b7280;
+      font-size: 0.84rem;
+    }
+
+    .summary-value {
+      font-weight: 600;
+    }
+
+    .summary-value.pnl-positive {
+      color: #16a34a;
+    }
+
+    .summary-value.pnl-negative {
+      color: #dc2626;
+    }
+
+    .price-now {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-top: 0.4rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .price-now span {
+      font-size: 0.82rem;
+      color: #6b7280;
+      font-weight: 400;
+      margin-left: 0.3rem;
+    }
+
+    .form-row {
+      margin-top: 0.6rem;
+    }
+
+    label {
+      font-size: 0.82rem;
+      color: #4b5563;
+      display: block;
+      margin-bottom: 0.2rem;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 0.35rem 0.45rem;
+      border-radius: 0.5rem;
+      border: 1px solid #d1d5db;
+      font-size: 0.9rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin-top: 0.6rem;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.7rem;
+    }
+
+    button {
+      padding: 0.45rem 1.1rem;
+      border-radius: 9999px;
+      border: none;
+      font-size: 0.86rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-buy {
+      background: #16a34a;
+      color: white;
+    }
+
+    .btn-sell {
+      background: #dc2626;
+      color: white;
+    }
+
+    .btn-next {
+      background: #111827;
+      color: white;
+    }
+
+    .btn-reset {
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    .note {
+      font-size: 0.78rem;
+      color: #9ca3af;
+      margin-top: 0.5rem;
+    }
+
+    h2 {
+      font-size: 1rem;
+      margin: 1.3rem 0 0.6rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      background: white;
+      border-radius: 0.8rem;
+      overflow: hidden;
+      border: 1px solid #e5e7eb;
+    }
+
+    th, td {
+      padding: 0.45rem 0.5rem;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: right;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    thead {
+      background: #f9fafb;
+    }
+
+    .tag-buy {
+      color: #16a34a;
+      font-weight: 600;
+    }
+
+    .tag-sell {
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    .empty-row {
+      text-align: center;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <h1>BTC / ETH 模拟交易平台 · 朱志健</h1>
+    <p class="sub">
+      初始资金 <strong>100,000 USDT</strong>，支持 <strong>BTC/USDT</strong> 和 <strong>ETH/USDT</strong> 两个品种，并可选择杠杆倍数。<br>
+      本平台仅用于学习与练习，不涉及任何真实资金。每局 30 分钟，结果会记录到本机排行榜。
+    </p>
+
+    <div class="layout">
+      <!-- K线图 -->
+      <div id="chart"></div>
+
+      <!-- 右侧账户 + 操作面板 -->
+      <div class="panel">
+        <div class="panel-title">账户与本局信息</div>
+
+        <div class="summary-line">
+          <div class="summary-label">玩家昵称</div>
+          <div class="summary-value" id="player-name-display">-</div>
+        </div>
+        <div class="summary-line">
+          <div class="summary-label">剩余时间</div>
+          <div class="summary-value" id="timer">30:00</div>
+        </div>
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:0.5rem 0 0.6rem;">
+
+        <div class="summary-line">
+          <div class="summary-label">可用资金 USDT</div>
+          <div class="summary-value" id="cash">100000.00</div>
+        </div>
+        <div class="summary-line">
+          <div class="summary-label">BTC 持仓（数量）</div>
+          <div class="summary-value" id="pos-btc">0.0000</div>
+        </div>
+        <div class="summary-line">
+          <div class="summary-label">ETH 持仓（数量）</div>
+          <div class="summary-value" id="pos-eth">0.0000</div>
+        </div>
+        <div class="summary-line">
+          <div class="summary-label">账户净值（资金 + 持仓市值）</div>
+          <div class="summary-value" id="equity">100000.00</div>
+        </div>
+        <div class="summary-line">
+          <div class="summary-label">浮动盈亏（USDT）</div>
+          <div class="summary-value" id="pnl">0.00</div>
+        </div>
+        <div class="summary-line">
+          <div class="summary-label">收益率（相对初始资金）</div>
+          <div class="summary-value" id="pnl-rate">0.00%</div>
+        </div>
+
+        <div class="price-now">
+          当前品种：<span id="current-symbol-label">BTC/USDT</span>，
+          价格：<span id="current-price">-</span> USDT
+          <span>（最新一根 K 线收盘价）</span>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label for="symbol">交易品种</label>
+            <select id="symbol">
+              <option value="BTC">BTC / USDT</option>
+              <option value="ETH">ETH / USDT</option>
+            </select>
+          </div>
+          <div>
+            <label for="leverage">杠杆倍数</label>
+            <select id="leverage">
+              <option value="1">1x（无杠杆）</option>
+              <option value="2">2x</option>
+              <option value="3">3x</option>
+              <option value="5">5x</option>
+              <option value="10">10x</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="qty">交易数量（按所选品种，单位：币）</label>
+          <input type="number" id="qty" step="0.0001" placeholder="例如 0.01" />
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-buy" id="btn-buy">市价买入</button>
+          <button class="btn-sell" id="btn-sell">市价卖出</button>
+        </div>
+
+        <div class="btn-row" style="margin-top:0.6rem;">
+          <button class="btn-next" id="btn-next">手动下一根 K 线</button>
+          <button class="btn-reset" id="btn-reset">重置账户 & 开始新局</button>
+        </div>
+
+        <div class="note">
+          · 所有交易都按当前品种的收盘价成交。<br>
+          · 杠杆规则（简化版）：买入时仅扣除「名义金额 / 杠杆倍数」作为占用保证金。<br>
+          · 本模拟盘不支持做空，只能卖出已有持仓。
+        </div>
+      </div>
+    </div>
+
+    <!-- 成交记录 -->
+    <h2>本局成交记录</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>方向</th>
+          <th>品种</th>
+          <th>价格</th>
+          <th>数量</th>
+          <th>金额（USDT）</th>
+          <th>成交后净值</th>
+        </tr>
+      </thead>
+      <tbody id="fills-body">
+        <tr><td colspan="7" class="empty-row">目前还没有成交记录</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 排行榜 -->
+    <h2 style="margin-top:1.4rem;">排行榜（本机）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>名次</th>
+          <th>玩家</th>
+          <th>最终净值（USDT）</th>
+          <th>盈亏（USDT）</th>
+          <th>收益率</th>
+        </tr>
+      </thead>
+      <tbody id="rank-body">
+        <tr><td colspan="5" class="empty-row">还没有任何成绩</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // ======== 基本配置 ========
+    const INITIAL_CASH = 100000;        // 初始资金：100,000 USDT
+    const INITIAL_PRICE_BTC = 40000;
+    const INITIAL_PRICE_ETH = 2500;
+    const TOTAL_CANDLES = 200;          // 总K线数量
+    const START_VISIBLE = 40;           // 初始展示数量
+    const AUTO_INTERVAL_MS = 1000;      // 自动推进间隔（毫秒）
+    const TOTAL_SECONDS = 30 * 60;      // 每局 30 分钟
+
+    let chart, candleSeries;
+    let candles = { BTC: [], ETH: [] };
+    let currentIndex = 0;
+    let autoTimer = null;
+    let timerInterval = null;
+    let remainingSeconds = TOTAL_SECONDS;
+    let playerName = "匿名玩家";
+
+    let currentSymbol = "BTC"; // 当前在图上展示 & 交易的品种
+
+    // 账户状态
+    let cash = INITIAL_CASH;
+    let positions = { BTC: 0, ETH: 0 };
+    let priceBTC = INITIAL_PRICE_BTC;
+    let priceETH = INITIAL_PRICE_ETH;
+
+    // DOM 引用
+    const cashEl = document.getElementById("cash");
+    const posBtcEl = document.getElementById("pos-btc");
+    const posEthEl = document.getElementById("pos-eth");
+    const equityEl = document.getElementById("equity");
+    const pnlEl = document.getElementById("pnl");
+    const pnlRateEl = document.getElementById("pnl-rate");
+    const priceEl = document.getElementById("current-price");
+    const symbolLabelEl = document.getElementById("current-symbol-label");
+    const qtyEl = document.getElementById("qty");
+    const fillsBodyEl = document.getElementById("fills-body");
+    const timerEl = document.getElementById("timer");
+    const playerNameEl = document.getElementById("player-name-display");
+    const rankBodyEl = document.getElementById("rank-body");
+    const symbolSelectEl = document.getElementById("symbol");
+    const leverageSelectEl = document.getElementById("leverage");
+
+    const btnBuy = document.getElementById("btn-buy");
+    const btnSell = document.getElementById("btn-sell");
+    const btnNext = document.getElementById("btn-next");
+    const btnReset = document.getElementById("btn-reset");
+
+    // 排行榜数据（本机 localStorage）
+    let leaderboard = [];
+
+    function loadLeaderboard() {
+      const raw = localStorage.getItem("btc_eth_sim_leaderboard_100k");
+      if (raw) {
+        try {
+          leaderboard = JSON.parse(raw);
+        } catch {
+          leaderboard = [];
+        }
+      } else {
+        leaderboard = [];
+      }
+    }
+
+    function saveLeaderboard() {
+      localStorage.setItem("btc_eth_sim_leaderboard_100k", JSON.stringify(leaderboard));
+    }
+
+    function renderLeaderboard() {
+      if (!leaderboard.length) {
+        rankBodyEl.innerHTML = `<tr><td colspan="5" class="empty-row">还没有任何成绩</td></tr>`;
+        return;
+      }
+
+      leaderboard.sort((a, b) => b.equity - a.equity);
+
+      rankBodyEl.innerHTML = "";
+      leaderboard.forEach((item, idx) => {
+        const pnl = item.equity - INITIAL_CASH;
+        const rate = pnl / INITIAL_CASH * 100;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>${item.name}</td>
+          <td>${item.equity.toFixed(2)}</td>
+          <td>${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}</td>
+          <td>${rate >= 0 ? "+" : ""}${rate.toFixed(2)}%</td>
+        `;
+        rankBodyEl.appendChild(tr);
+      });
+    }
+
+    // ======== 生成随机K线数据 ========
+    function generateCandles(basePrice) {
+      const result = [];
+      let t = Math.floor(Date.now() / 1000) - TOTAL_CANDLES * 60;
+      let price = basePrice;
+
+      for (let i = 0; i < TOTAL_CANDLES; i++) {
+        const drift = (Math.random() - 0.5) * (basePrice * 0.005); // 按比例波动
+        const open = price;
+        let close = price + drift;
+        if (close < basePrice * 0.1) close = basePrice * 0.1;
+
+        const high = Math.max(open, close) + Math.random() * (basePrice * 0.002);
+        const low = Math.min(open, close) - Math.random() * (basePrice * 0.002);
+
+        result.push({
+          time: t,
+          open: Number(open.toFixed(2)),
+          high: Number(high.toFixed(2)),
+          low: Number(low.toFixed(2)),
+          close: Number(close.toFixed(2)),
+        });
+
+        price = close;
+        t += 60;
+      }
+
+      return result;
+    }
+
+    // ======== 初始化图表 ========
+    function initChart() {
+      const chartEl = document.getElementById('chart');
+
+      chart = LightweightCharts.createChart(chartEl, {
+        layout: {
+          background: { color: '#ffffff' },
+          textColor: '#111827',
+        },
+        grid: {
+          vertLines: { color: '#f3f4f6' },
+          horzLines: { color: '#f3f4f6' },
+        },
+        rightPriceScale: {
+          borderColor: '#e5e7eb',
+        },
+        timeScale: {
+          borderColor: '#e5e7eb',
+          timeVisible: true,
+          secondsVisible: false,
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+        },
+      });
+
+      candleSeries = chart.addCandlestickSeries({
+        upColor: '#16a34a',
+        downColor: '#dc2626',
+        wickUpColor: '#16a34a',
+        wickDownColor: '#dc2626',
+        borderVisible: false,
+      });
+
+      // 生成 BTC & ETH 行情
+      candles.BTC = generateCandles(INITIAL_PRICE_BTC);
+      candles.ETH = generateCandles(INITIAL_PRICE_ETH);
+
+      currentIndex = START_VISIBLE;
+      candleSeries.setData(candles[currentSymbol].slice(0, currentIndex));
+      updatePricesFromCandles();
+      chart.timeScale().fitContent();
+    }
+
+    // 更新 BTC / ETH 当前价格
+    function updatePricesFromCandles() {
+      const lastBTC = candles.BTC[currentIndex - 1];
+      const lastETH = candles.ETH[currentIndex - 1];
+      priceBTC = lastBTC.close;
+      priceETH = lastETH.close;
+
+      const price = currentSymbol === "BTC" ? priceBTC : priceETH;
+      priceEl.textContent = price.toFixed(2);
+      symbolLabelEl.textContent = currentSymbol === "BTC" ? "BTC/USDT" : "ETH/USDT";
+
+      renderEquity();
+    }
+
+    // ======== 账户显示 ========
+    function renderSummary() {
+      cashEl.textContent = cash.toFixed(2);
+      posBtcEl.textContent = positions.BTC.toFixed(4);
+      posEthEl.textContent = positions.ETH.toFixed(4);
+      renderEquity();
+    }
+
+    function renderEquity() {
+      const equity = cash + positions.BTC * priceBTC + positions.ETH * priceETH;
+      equityEl.textContent = equity.toFixed(2);
+
+      const pnl = equity - INITIAL_CASH;
+      const rate = (pnl / INITIAL_CASH) * 100;
+
+      pnlEl.textContent = `${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}`;
+      pnlRateEl.textContent = `${rate >= 0 ? "+" : ""}${rate.toFixed(2)}%`;
+
+      pnlEl.classList.remove("pnl-positive", "pnl-negative");
+      pnlRateEl.classList.remove("pnl-positive", "pnl-negative");
+      if (pnl > 0.0001) {
+        pnlEl.classList.add("pnl-positive");
+        pnlRateEl.classList.add("pnl-positive");
+      } else if (pnl < -0.0001) {
+        pnlEl.classList.add("pnl-negative");
+        pnlRateEl.classList.add("pnl-negative");
+      }
+
+      return equity;
+    }
+
+    // ======== 成交记录 ========
+    function addFillRow(side, symbol, price, qty) {
+      if (fillsBodyEl.children.length === 1 &&
+          fillsBodyEl.children[0].classList.contains("empty-row")) {
+        fillsBodyEl.innerHTML = "";
+      }
+
+      const tr = document.createElement("tr");
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("zh-CN", { hour12: false });
+
+      const amount = price * qty;
+      const equityAfter = renderEquity();
+
+      tr.innerHTML = `
+        <td>${timeStr}</td>
+        <td class="${side === "buy" ? "tag-buy" : "tag-sell"}">
+          ${side === "buy" ? "买入" : "卖出"}
+        </td>
+        <td>${symbol}</td>
+        <td>${price.toFixed(2)}</td>
+        <td>${qty.toFixed(4)}</td>
+        <td>${amount.toFixed(2)}</td>
+        <td>${equityAfter.toFixed(2)}</td>
+      `;
+
+      fillsBodyEl.prepend(tr);
+    }
+
+    // 启用 / 禁用交易按钮
+    function setTradingEnabled(enabled) {
+      btnBuy.disabled = !enabled;
+      btnSell.disabled = !enabled;
+    }
+
+    // ======== 交易逻辑（含简化杠杆） ========
+    function handleTrade(side) {
+      if (remainingSeconds <= 0) {
+        alert("本局时间已结束，不能继续交易。");
+        return;
+      }
+
+      const qty = parseFloat(qtyEl.value);
+      if (!qty || qty <= 0) {
+        alert("请先输入大于 0 的交易数量。");
+        return;
+      }
+
+      const symbol = symbolSelectEl.value; // BTC or ETH
+      const leverage = parseFloat(leverageSelectEl.value) || 1;
+      const price = symbol === "BTC" ? priceBTC : priceETH;
+      const amount = price * qty; // 名义金额（notional）
+
+      if (side === "buy") {
+        // 简化杠杆规则：
+        // 只占用 名义金额 / 杠杆倍数 作为保证金
+        const marginRequired = amount / leverage;
+        if (marginRequired > cash + 1e-8) {
+          alert(`资金不足：使用 ${leverage}x 杠杆，至少需要保证金 ${marginRequired.toFixed(2)} USDT。`);
+          return;
+        }
+        cash -= marginRequired;
+        positions[symbol] += qty;
+      } else {
+        // 卖出：只能卖已有持仓（不做空）
+        if (qty > positions[symbol] + 1e-8) {
+          alert("持仓不足，无法卖出这么多。");
+          return;
+        }
+        // 卖出按全额回收资金（相当于平掉这部分名义）
+        cash += amount;
+        positions[symbol] -= qty;
+      }
+
+      renderSummary();
+      addFillRow(side, symbol, price, qty);
+    }
+
+    // ======== 推进一根K线 ========
+    function nextCandle({ auto = false } = {}) {
+      const len = candles.BTC.length; // BTC & ETH 一样长
+      if (currentIndex >= len) {
+        if (auto) {
+          stopAuto();
+        } else {
+          alert("没有更多K线了，可以点击“重置账户 & 开始新局”。");
+        }
+        return;
+      }
+      currentIndex += 1;
+      candleSeries.setData(candles[currentSymbol].slice(0, currentIndex));
+      updatePricesFromCandles();
+      chart.timeScale().fitContent();
+    }
+
+    // ======== 自动播放控制 ========
+    function startAuto() {
+      if (autoTimer) return;
+      autoTimer = setInterval(() => {
+        nextCandle({ auto: true });
+      }, AUTO_INTERVAL_MS);
+    }
+
+    function stopAuto() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    }
+
+    // ======== 计时器 ========
+    function updateTimerDisplay() {
+      const m = Math.floor(remainingSeconds / 60);
+      const s = remainingSeconds % 60;
+      timerEl.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function startTimer() {
+      updateTimerDisplay();
+      if (timerInterval) return;
+      timerInterval = setInterval(() => {
+        remainingSeconds--;
+        if (remainingSeconds <= 0) {
+          remainingSeconds = 0;
+          updateTimerDisplay();
+          endSession();
+          return;
+        }
+        updateTimerDisplay();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    // ======== 结束本局 ========
+    function endSession() {
+      stopAuto();
+      stopTimer();
+      setTradingEnabled(false);
+      const finalEquity = renderEquity();
+      const pnl = finalEquity - INITIAL_CASH;
+      alert(
+        `本局结束。\n玩家：${playerName}\n最终净值：${finalEquity.toFixed(2)} USDT\n盈亏：${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} USDT`
+      );
+
+      leaderboard.push({
+        name: playerName,
+        equity: finalEquity,
+        time: new Date().toLocaleString("zh-CN"),
+      });
+      saveLeaderboard();
+      renderLeaderboard();
+    }
+
+    // ======== 重置账户 & 行情（开始新一局） ========
+    function resetAll() {
+      stopAuto();
+      stopTimer();
+
+      // 重置账户
+      cash = INITIAL_CASH;
+      positions.BTC = 0;
+      positions.ETH = 0;
+      remainingSeconds = TOTAL_SECONDS;
+      cashEl.textContent = cash.toFixed(2);
+      posBtcEl.textContent = positions.BTC.toFixed(4);
+      posEthEl.textContent = positions.ETH.toFixed(4);
+      equityEl.textContent = cash.toFixed(2);
+      pnlEl.textContent = "0.00";
+      pnlRateEl.textContent = "0.00%";
+      pnlEl.classList.remove("pnl-positive", "pnl-negative");
+      pnlRateEl.classList.remove("pnl-positive", "pnl-negative");
+      updateTimerDisplay();
+      setTradingEnabled(true);
+
+      // 重新生成行情
+      candles.BTC = generateCandles(INITIAL_PRICE_BTC);
+      candles.ETH = generateCandles(INITIAL_PRICE_ETH);
+      currentIndex = START_VISIBLE;
+      candleSeries.setData(candles[currentSymbol].slice(0, currentIndex));
+      updatePricesFromCandles();
+
+      // 清空成交记录
+      fillsBodyEl.innerHTML = `<tr><td colspan="7" class="empty-row">目前还没有成交记录</td></tr>`;
+      qtyEl.value = "";
+
+      // 重新输入玩家昵称
+      askPlayerName();
+
+      // 重新开始自动播放 & 计时
+      startAuto();
+      startTimer();
+    }
+
+    // ======== 询问玩家昵称 ========
+    function askPlayerName() {
+      const name = prompt("请输入你的昵称（用于本机排行榜）", "玩家1");
+      if (name && name.trim()) {
+        playerName = name.trim();
+      } else {
+        playerName = "匿名玩家";
+      }
+      playerNameEl.textContent = playerName;
+    }
+
+    // ======== 品种切换（BTC / ETH） ========
+    function handleSymbolChange() {
+      currentSymbol = symbolSelectEl.value; // "BTC" or "ETH"
+      candleSeries.setData(candles[currentSymbol].slice(0, currentIndex));
+      updatePricesFromCandles();
+    }
+
+    // ======== 初始化 ========
+    window.addEventListener("load", () => {
+      loadLeaderboard();
+      renderLeaderboard();
+      initChart();
+      renderSummary();
+      askPlayerName();
+      updateTimerDisplay();
+      startAuto();
+      startTimer();
+      setTradingEnabled(true);
+
+      btnBuy.addEventListener("click", () => handleTrade("buy"));
+      btnSell.addEventListener("click", () => handleTrade("sell"));
+      btnNext.addEventListener("click", () => nextCandle({ auto: false }));
+      btnReset.addEventListener("click", resetAll);
+      symbolSelectEl.addEventListener("change", handleSymbolChange);
+    });
+  </script>
+</body>
+</html>
